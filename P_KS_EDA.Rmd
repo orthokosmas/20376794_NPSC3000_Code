@@ -1,0 +1,469 @@
+---
+title: "peren_york_ming_eda"
+output: html_document
+date: "2025-04-27"
+---
+
+```{r}
+library(dplyr)
+library(ggplot2)
+library(knitr)
+library(readxl)
+
+all <- readxl::read_excel("GRDC Legume Project Final Data - Ming, Peren, York comb.xlsx", sheet = 2)
+
+kojonup <- readxl::read_excel("GRDC Legume Project Final Data - Kojonup.xlsx", sheet = 3)
+
+
+colnames(all) <- gsub("!", "", colnames(all))
+colnames(kojonup) <- gsub("!", "", colnames(kojonup))
+all <- all %>% rename(YIELD = YIELD_THA)
+```
+
+
+#Pre-processing
+
+```{r}
+#Mingenew, York and Perenjori Preprocessing
+
+all$YIELD <- as.numeric(all$YIELD)
+all$P_Level <- as.numeric(all$P_Level)
+all$KS_Level <-as.numeric(all$KS_Level)
+all$Plot <- as.factor(all$Plot)
+all$Block <- as.factor(all$Block)
+all$Crop <- as.factor(all$Crop)
+all$Site. <- as.factor(all$Site)
+
+all <- as.data.frame(all)
+```
+
+```{r}
+#Kojonup Preprocessing
+
+kojonup$YIELD <- as.numeric(kojonup$YIELD)
+kojonup$`P_Level` <- as.numeric(kojonup$`P_Level`)
+kojonup$`KS_Level` <-as.numeric(kojonup$`KS_Level`)
+kojonup$`Plot` <- as.factor(kojonup$`Plot`)
+kojonup$`Tmt` <- as.factor(kojonup$`Tmt`)
+kojonup$`Crop` <- as.factor(kojonup$`Crop`)
+
+kojonup <- as.data.frame(kojonup)
+```
+
+
+```{r}
+#Align FL_DAM columns for both datasets and combine the two datasets into one
+
+colnames(all)[colnames(all) == "Damage_FL"] <- "FL_DAM"
+
+common_cols <- intersect(colnames(all), colnames(kojonup))
+all <- all[common_cols]
+kojonup <- kojonup[common_cols]
+
+all <- rbind(all, kojonup)
+all <- all %>% dplyr::select(-MOIST, -PROT, -HECT, -SCREEN, -Comments, -SW100)
+```
+
+
+```{r}
+all <- all %>%
+  mutate(across(-c(Site, Block, Crop, P_Level, KS_Level), as.numeric)) %>%
+  mutate(across(c(Site, Block, Crop), as.character)) %>%
+  as.data.frame()
+```
+
+
+
+#Statistical Summary
+
+```{r}
+all %>%
+  group_by(`P_Level`, `KS_Level`) %>%
+  summarize(
+    mean_YIELD = mean(YIELD, na.rm = TRUE),
+    sd_YIELD = sd(YIELD, na.rm = TRUE),
+    median_YIELD = median(YIELD, na.rm = TRUE),
+    min_YIELD = min(YIELD, na.rm = TRUE),
+    max_YIELD = max(YIELD, na.rm = TRUE)
+  )
+
+all %>%
+  group_by(`P_Level`) %>%
+  summarize(
+    mean_YIELD = mean(YIELD, na.rm = TRUE),
+    sd_YIELD = sd(YIELD, na.rm = TRUE),
+    median_YIELD = median(YIELD, na.rm = TRUE),
+    min_YIELD = min(YIELD, na.rm = TRUE),
+    max_YIELD = max(YIELD, na.rm = TRUE)
+  )
+
+all %>%
+  group_by(`KS_Level`) %>%
+  summarize(
+    mean_YIELD = mean(YIELD, na.rm = TRUE),
+    sd_YIELD = sd(YIELD, na.rm = TRUE),
+    median_YIELD = median(YIELD, na.rm = TRUE),
+    min_YIELD = min(YIELD, na.rm = TRUE),
+    max_YIELD = max(YIELD, na.rm = TRUE)
+  )
+
+all %>%
+  group_by(Crop) %>%
+  summarize(
+    mean_YIELD   = mean(YIELD, na.rm = TRUE),
+    sd_YIELD     = sd(YIELD, na.rm = TRUE),
+    median_YIELD = median(YIELD, na.rm = TRUE),
+    min_YIELD    = min(YIELD, na.rm = TRUE),
+    max_YIELD    = max(YIELD, na.rm = TRUE),
+    n_obs        = n()
+  )
+
+all %>%
+  group_by(Site) %>%
+  summarize(
+    mean_YIELD   = mean(YIELD, na.rm = TRUE),
+    sd_YIELD     = sd(YIELD, na.rm = TRUE),
+    median_YIELD = median(YIELD, na.rm = TRUE),
+    min_YIELD    = min(YIELD, na.rm = TRUE),
+    max_YIELD    = max(YIELD, na.rm = TRUE),
+    n_obs        = n()
+  )
+```
+
+#Boxplots
+
+```{r}
+ggplot(all, aes(x = as.factor(P_Level), y = YIELD)) +
+  geom_boxplot() +
+  labs(title = "Boxplot of Yield by Phosphorus Level", 
+       x = "Phosphorus Level (kg/ha)", 
+       y = "YIELD") +
+  theme_minimal()
+
+```
+
+```{r}
+ggplot(all, aes(x = as.factor(KS_Level), y = YIELD)) +
+  geom_boxplot() +
+  labs(title = "Boxplot of Yield by Potassium Level", 
+       x = "Potassium Level (kg/ha)", 
+       y = "YIELD") +
+  theme_minimal()
+
+
+```
+
+```{r}
+ggplot(all, aes(x = Site, y = YIELD)) +
+  geom_boxplot() +
+  labs(title = "Yield by Site")
+
+```
+
+```{r}
+ggplot(all, aes(x = Crop, y = YIELD)) +
+  geom_boxplot() +
+  labs(title = "Yield by Crop")
+
+```
+
+
+```{r}
+ggplot(all, aes(x = factor(P_Level), y = YIELD, fill = factor(KS_Level))) +
+  geom_boxplot(position = "dodge") +
+  labs(x = "Phosphorous Level", y = "Yield", fill = "Potassium Level", title = "Boxplot by Yield, Phosphorous and Potassium Level")
+
+```
+
+#Scatterplots
+
+```{r}
+ggplot(all, aes(x = P_Level, y = YIELD, color = Crop)) +
+  geom_point() +
+  geom_smooth(aes(group = Crop, color = Crop), method = "lm", se = FALSE) +  # <-- ensure smoothing by Crop!
+  facet_wrap(~KS_Level) + 
+  labs(title = "Scatterplot of Yield vs. Phosphorous Fertiliser, separated by Potassium", 
+       x = "Phosphorus Level (kg/ha)", 
+       y = "Yield") +
+  theme_minimal()
+```
+
+
+```{r}
+ggplot(all, aes(x = KS_Level, y = YIELD, color = Crop)) +
+  geom_point() +
+  geom_smooth(aes(group = Crop, color = Crop), method = "lm", se = FALSE) +  # <-- ensure smoothing by Crop!
+  facet_wrap(~P_Level) + 
+  labs(title = "Scatterplot of Yield vs. Potassium Fertiliser, separated by Phosphorous", 
+       x = "Potassium Level (kg/ha)", 
+       y = "Yield") +
+  theme_minimal()
+```
+
+
+
+#Percentage Contributions
+```{r}
+all_sum <- all %>%
+  group_by(Crop, Site) %>%
+  summarise(total_YIELD = sum(YIELD, na.rm = TRUE), .groups = "drop")
+
+all_sum$percent_YIELD <- all_sum$total_YIELD / sum(all_sum$total_YIELD) * 100
+
+ggplot(all_sum, aes(x = Crop, y = percent_YIELD, fill = Site)) +
+  geom_bar(stat = "identity") +
+  labs(title = "Percentage Contribution of YIELD by Crop and Site", 
+       x = "Crop Type", 
+       y = "Percentage of Total YIELD") +
+  theme_minimal()
+
+
+```
+#Ridgeplots
+
+```{r}
+library(ggridges)
+ggplot(all, aes(x = YIELD, y = interaction(P_Level, KS_Level), fill = Site)) +
+  geom_density_ridges() +
+  labs(title = "Ridge Plot of YIELD by P_Level and KS_Level", 
+       x = "YIELD", 
+       y = "Phosphorus and Potassium Level Interaction") +
+  facet_wrap(~ Crop) + 
+  theme_minimal()
+
+
+```
+
+#Interaction Plots
+```{r}
+all <- all[!is.na(all$YIELD), ]
+
+interaction_data <- all %>%
+  group_by(Site, Crop, P_Level, KS_Level) %>%
+  summarise(mean_yield = mean(YIELD, na.rm = TRUE), .groups = "drop")
+
+ggplot(interaction_data, aes(x = P_Level, y = mean_yield, color = KS_Level, group = KS_Level)) +
+  geom_line() +
+  geom_point() +
+  facet_wrap(~ Site + Crop, scales = "free") +
+  labs(x = "P Level", y = "Mean Yield", color = "K Level",
+       title = "Interaction of P and K on Yield by Site and Crop") +
+  theme_minimal()
+
+```
+
+#AMMI
+
+```{r}
+library(agricolae)
+library(metan)
+waas_result <- waas(.data = all, env = Site, gen = Crop, rep = Block, resp = YIELD)
+
+
+plot_scores(waas_result, type = 1)
+plot_scores(waas_result, type = 2)
+plot_scores(waas_result, type = 3)
+```
+
+#PCA
+
+```{r}
+library(PCAmixdata)
+
+X.quanti <- all[, c("Plot", "Range", "Row", "Tmt","P_Level", "FL_DAM","KS_Level", "Em_per", "BIO_6L", "CC_6L", "NDVI_6L", "BIO_FL", "CC_FL", "NDVI_FL", "CC_POD", "NDVI_POD", "BIO_POD", "YIELD")]
+
+X.quali <- all[, c("Crop", "Block", "Site")]
+
+output <- cbind(X.quali, X.quanti)
+write.csv(output, "output.csv", row.names = FALSE)
+
+res <- PCAmix(X.quanti = X.quanti, X.quali = X.quali)
+```
+
+```{r}
+plot(res$eig[, 1], 
+        main = "Scree Plot", 
+        xlab = "Component", 
+        ylab = "Eigenvalue")
+```
+```{r}
+kable(res$eig)
+```
+
+Stop at Dim 16 - 90%
+
+```{r}
+res <- PCAmix(X.quanti = X.quanti, X.quali = X.quali, graph = TRUE, ndim = 16, rename.level = TRUE)
+```
+
+```{r}
+
+library(knitr)
+library(kableExtra)
+
+# Basic table
+kable(res$sqload, digits = 3, caption = "Squared Loadings") %>%
+  kable_styling(full_width = FALSE)
+```
+
+#PCA Clusters
+
+```{r}
+library(plotly)
+
+# Extract the first 3 dimensions of individual coordinates
+coords <- as.data.frame(res$ind$coord[, 1:3])
+```
+
+```{r}
+# Create a 3D scatter plot
+plot_ly(
+  x = res$ind$coord[,1],
+  y = res$ind$coord[,2],
+  z = res$ind$coord[,3],
+  type = 'scatter3d',
+  mode = 'markers',
+  color = all$P_Level,
+  colors = c('red', 'blue', 'green', 'orange', 'purple'),
+  marker = list(size = 4)
+) %>%
+  layout(
+    scene = list(
+      xaxis = list(title = "Dim 1"),
+      yaxis = list(title = "Dim 2"),
+      zaxis = list(title = "Dim 3")
+    ),
+    title = "3D PCA Plot by Phosphorous Treatment"
+  )
+
+
+plot_ly(
+  x = res$ind$coord[,1],
+  y = res$ind$coord[,2],
+  type = 'scatter',
+  mode = 'markers',
+  color = all$P_Level,
+  colors = c('red', 'blue', 'green', 'orange', 'purple'),
+  marker = list(size = 6)
+) %>%
+  layout(
+    xaxis = list(title = "Dim 1"),
+    yaxis = list(title = "Dim 2"),
+    title = "2D PCA Plot by Phosphorous Treatment"
+  )
+```
+
+
+```{r}
+plot_ly(
+  x = res$ind$coord[,1],
+  y = res$ind$coord[,2],
+  z = res$ind$coord[,3],
+  type = 'scatter3d',
+  mode = 'markers',
+  color = all$KS_Level,
+  colors = c('red', 'blue'),
+  marker = list(size = 4)
+) %>%
+  layout(
+    scene = list(
+      xaxis = list(title = "Dim 1"),
+      yaxis = list(title = "Dim 2"),
+      zaxis = list(title = "Dim 3")
+    ),
+    title = "3D PCA Plot by Potassium Treatment"
+  )
+
+plot_ly(
+  x = res$ind$coord[,1],
+  y = res$ind$coord[,2],
+  type = 'scatter',
+  mode = 'markers',
+  color = all$KS_Level,
+  colors = c('red', 'blue'),
+  marker = list(size = 6)
+) %>%
+  layout(
+    xaxis = list(title = "Dim 1"),
+    yaxis = list(title = "Dim 2"),
+    title = "2D PCA Plot by Potassium Treatment"
+  )
+```
+
+```{r}
+
+# Create a 3D scatter plot
+plot_ly(
+  x = res$ind$coord[,1],
+  y = res$ind$coord[,2],
+  z = res$ind$coord[,3],
+  type = 'scatter3d',
+  mode = 'markers',
+  color = all$Crop,
+  colors = c('red', 'blue', 'green', 'orange', 'purple'),  # change as needed
+  marker = list(size = 4)
+) %>%
+  layout(
+    scene = list(
+      xaxis = list(title = "Dim 1"),
+      yaxis = list(title = "Dim 2"),
+      zaxis = list(title = "Dim 3")
+    ),
+    title = "3D PCA Plot by Crop"
+  )
+
+plot_ly(
+  x = res$ind$coord[,1],
+  y = res$ind$coord[,2],
+  type = 'scatter',
+  mode = 'markers',
+  color = all$Crop,
+  colors = c('red', 'blue', 'green', 'orange', 'purple'),
+  marker = list(size = 6)
+) %>%
+  layout(
+    xaxis = list(title = "Dim 1"),
+    yaxis = list(title = "Dim 2"),
+    title = "2D PCA Plot by Crop"
+  )
+
+```
+
+
+```{r}
+# Create a 3D scatter plot
+plot_ly(
+  x = res$ind$coord[,1],
+  y = res$ind$coord[,2],
+  z = res$ind$coord[,3],
+  type = 'scatter3d',
+  mode = 'markers',
+  color = all$Site,
+  colors = c('red', 'blue', 'green', 'orange', 'purple'),  # change as needed
+  marker = list(size = 4)
+) %>%
+  layout(
+    scene = list(
+      xaxis = list(title = "Dim 1"),
+      yaxis = list(title = "Dim 2"),
+      zaxis = list(title = "Dim 3")
+    ),
+    title = "3D PCA Plot by Site Treatment"
+  )
+
+plot_ly(
+  x = res$ind$coord[,1],
+  y = res$ind$coord[,2],
+  type = 'scatter',
+  mode = 'markers',
+  color = all$Site,
+  colors = c('red', 'blue', 'green', 'orange', 'purple'),
+  marker = list(size = 6)
+) %>%
+  layout(
+    xaxis = list(title = "Dim 1"),
+    yaxis = list(title = "Dim 2"),
+    title = "2D PCA Plot by Site Treatment"
+  )
+```
+
